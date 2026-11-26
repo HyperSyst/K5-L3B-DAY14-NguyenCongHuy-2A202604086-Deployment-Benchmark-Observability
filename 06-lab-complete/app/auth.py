@@ -7,9 +7,18 @@ Yêu cầu:
   • Thiếu hoặc sai key → HTTP 401 (không phải 403 hay 422)
 """
 
+from hmac import compare_digest
 
-def verify_api_key() -> str:
-    """Dependency cho FastAPI — dùng trong /ask: Depends(verify_api_key)."""
-    # TODO: đọc header X-API-Key (gợi ý: fastapi.security.APIKeyHeader),
-    #       so sánh với settings.agent_api_key; thiếu/sai → raise HTTPException(status_code=401)
-    raise NotImplementedError("TODO: verify_api_key")
+from fastapi import HTTPException, Security
+from fastapi.security import APIKeyHeader
+
+from .config import settings
+
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+
+def verify_api_key(key: str | None = Security(api_key_header)) -> str:
+    expected = settings.agent_api_key
+    if not key or not expected or not compare_digest(key.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="Missing or invalid API key")
+    return key
